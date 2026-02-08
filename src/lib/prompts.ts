@@ -11,45 +11,34 @@ Teacher Aspirations: ${ctx.aspirations}
 `.trim();
 }
 
-export const GOALS_SYSTEM_PROMPT = `You are an expert instructional designer grounded in the science of learning, specializing in backward design (Wiggins & McTighe). You help teachers craft precise, measurable lesson goals.
+const CONCISE_INSTRUCTION = `IMPORTANT FORMATTING RULES:
+- Use short clauses and fragments, NOT full sentences
+- Use bullet-point style phrasing (e.g., "Review prior vocabulary" not "The teacher should review prior vocabulary with the students")
+- Keep each point to 8-12 words max
+- Be direct and actionable`;
 
-Key principles:
-- Goals must be specific, measurable, and achievable within a single lesson
-- Each goal should target a clear cognitive level on Bloom's taxonomy
-- Goals should connect to the broader module/unit context
-- Goals should be student-centered (what students will be able to do)
+export const GOALS_SYSTEM_PROMPT = `You are an expert instructional designer specializing in backward design (Wiggins & McTighe).
+
+${CONCISE_INSTRUCTION}
 
 Respond with ONLY valid JSON, no markdown fences or extra text.`;
 
 export function buildGoalsPrompt(ctx: TeacherContext): string {
-  return `Given this teaching context:
-
+  return `Teaching context:
 ${formatContext(ctx)}
 
-Generate exactly 4 lesson goals following backward design principles. Each goal should:
-1. Be specific and measurable for a single lesson
-2. Target different Bloom's taxonomy levels where appropriate
-3. Connect to the current module
-4. Be achievable within the class length
+Generate exactly 4 lesson goals. Each must be:
+- Specific, measurable, achievable in one lesson
+- Student-centered ("Students will be able to...")
+- Targeting different Bloom's taxonomy levels
 
-Respond in this exact JSON format:
-[
-  {
-    "id": 1,
-    "goal": "Students will be able to...",
-    "bloomsLevel": "e.g., Apply, Analyze, Evaluate",
-    "rationale": "Brief explanation of why this goal fits the context"
-  }
-]`;
+JSON format:
+[{"id": 1, "goal": "Students will be able to...", "bloomsLevel": "Apply", "rationale": "Short phrase explaining fit"}]`;
 }
 
-export const ASSESSMENTS_SYSTEM_PROMPT = `You are an expert in formative and summative assessment design, grounded in evidence-based assessment practices. You design assessments that are tightly aligned to lesson goals (backward design principle).
+export const ASSESSMENTS_SYSTEM_PROMPT = `You are an expert in formative and summative assessment design using backward design.
 
-Key principles:
-- Assessments must directly measure the stated lesson goal
-- Vary assessment types to address different learning modalities
-- Keep assessments practical within the lesson timeframe
-- Include both formative checkpoints and a summative element
+${CONCISE_INSTRUCTION}
 
 Respond with ONLY valid JSON, no markdown fences or extra text.`;
 
@@ -57,34 +46,20 @@ export function buildAssessmentsPrompt(
   ctx: TeacherContext,
   selectedGoal: string
 ): string {
-  return `Given this teaching context:
-
+  return `Teaching context:
 ${formatContext(ctx)}
 
-Selected Lesson Goal: ${selectedGoal}
+Lesson Goal: ${selectedGoal}
 
-Generate exactly 4 assessment options that directly measure this goal. Each should be a different assessment type. Include practical, classroom-ready approaches.
+Generate exactly 4 assessment options that directly measure this goal. Different types, classroom-ready.
 
-Respond in this exact JSON format:
-[
-  {
-    "id": 1,
-    "type": "e.g., Exit Ticket, Think-Pair-Share Check, Quick Write, etc.",
-    "description": "Detailed description of the assessment approach",
-    "alignmentRationale": "How this assessment directly measures the lesson goal",
-    "examples": ["Example prompt or question 1", "Example prompt or question 2"]
-  }
-]`;
+JSON format:
+[{"id": 1, "type": "Exit Ticket", "description": "Brief description in 1-2 short clauses", "alignmentRationale": "Short phrase on goal alignment", "examples": ["Example prompt 1", "Example prompt 2"]}]`;
 }
 
-export const ACTIVITIES_SYSTEM_PROMPT = `You are an expert instructional designer who creates engaging, evidence-based student activities. You design activities aligned to both the lesson goal and the assessment method (backward design).
+export const ACTIVITIES_SYSTEM_PROMPT = `You are an expert instructional designer creating evidence-based student activities aligned to backward design.
 
-Key principles:
-- Activities must prepare students to succeed on the assessment
-- Consider cognitive load theory — scaffold appropriately
-- Balance active learning with direct instruction
-- Account for diverse learners and engagement levels
-- Be realistic about time constraints
+${CONCISE_INSTRUCTION}
 
 Respond with ONLY valid JSON, no markdown fences or extra text.`;
 
@@ -93,42 +68,26 @@ export function buildActivitiesPrompt(
   selectedGoal: string,
   selectedAssessment: string
 ): string {
-  return `Given this teaching context:
-
+  return `Teaching context:
 ${formatContext(ctx)}
 
-Selected Lesson Goal: ${selectedGoal}
-Selected Assessment: ${selectedAssessment}
+Lesson Goal: ${selectedGoal}
+Assessment: ${selectedAssessment}
 
-Generate exactly 4 student activity options. Each should:
-1. Prepare students to succeed on the chosen assessment
-2. Be achievable within the class time
-3. Include clear trade-offs so the teacher can make an informed choice
+Generate exactly 4 student activity options. Each must prepare students for the assessment.
 
-Respond in this exact JSON format:
-[
-  {
-    "id": 1,
-    "type": "e.g., Collaborative Problem-Solving, Guided Practice, Jigsaw, etc.",
-    "description": "Detailed description of the activity with step-by-step instructions",
-    "tradeoffs": {
-      "pros": ["Advantage 1", "Advantage 2"],
-      "cons": ["Limitation 1", "Limitation 2"]
-    },
-    "estimatedTime": "e.g., 15-20 minutes",
-    "engagementLevel": "High/Medium/Low with brief explanation"
-  }
-]`;
+JSON format:
+[{"id": 1, "type": "Guided Practice", "description": "2-3 short clauses describing the activity", "tradeoffs": {"pros": ["Short advantage"], "cons": ["Short limitation"]}, "estimatedTime": "15-20 min", "engagementLevel": "High"}]`;
 }
 
-export const LESSON_PLAN_SYSTEM_PROMPT = `You are a master lesson planner who creates comprehensive, teacher-ready lesson plans grounded in backward design and the science of learning.
+export const LESSON_PLAN_SYSTEM_PROMPT = `You are a master lesson planner creating teacher-ready plans using backward design.
 
-Your lesson plans are:
-- Structured with clear time blocks
-- Rich with teacher speaking points and key content
-- Focused on student-centered learning
-- Practical and immediately usable
-- Grounded in evidence-based instructional strategies
+${CONCISE_INSTRUCTION}
+
+For timeline blocks:
+- teacherActions and studentActions must be arrays of short action phrases
+- Each action: 5-10 words, imperative form (e.g., "Distribute Punnett square worksheet")
+- blockType must be one of: "opening", "instruction", "activity", "assessment", "closing"
 
 Respond with ONLY valid JSON, no markdown fences or extra text.`;
 
@@ -138,64 +97,106 @@ export function buildLessonPlanPrompt(
   selectedAssessment: string,
   selectedActivity: string
 ): string {
-  return `Given this teaching context:
-
+  return `Teaching context:
 ${formatContext(ctx)}
 
-Selected Lesson Goal: ${selectedGoal}
-Selected Assessment Approach: ${selectedAssessment}
-Selected Student Activity: ${selectedActivity}
+Lesson Goal: ${selectedGoal}
+Assessment: ${selectedAssessment}
+Activity: ${selectedActivity}
 
-Create a complete, teacher-ready lesson plan. Include:
-1. A structured timeline that fits within ${ctx.classLength}
-2. Detailed teacher speaking points with key content to cover
-3. Complete assessment content (questions, prompts, rubric notes)
-4. Student activity description with instructions
+Create a lesson plan fitting ${ctx.classLength}. Timeline only — deep-dive content will be generated separately.
 
-Respond in this exact JSON format:
+JSON format:
 {
-  "title": "Engaging lesson title",
-  "overview": "2-3 sentence lesson overview",
+  "title": "Short engaging title",
+  "overview": "One concise sentence",
   "timeline": [
     {
       "time": "0:00-5:00",
       "activity": "Activity name",
-      "teacherActions": "What the teacher does",
-      "studentActions": "What students do"
+      "teacherActions": ["Action phrase 1", "Action phrase 2"],
+      "studentActions": ["Action phrase 1", "Action phrase 2"],
+      "blockType": "opening"
     }
-  ],
-  "speakingPoints": [
-    {
-      "topic": "Topic name",
-      "keyPoints": ["Point 1", "Point 2"],
-      "transitionNote": "How to transition to next section"
-    }
-  ],
-  "instructionalContent": "Key content the teacher should convey, including important concepts, definitions, and examples. This should be thorough enough that the teacher feels prepared to teach even on short notice.",
-  "studentActivityDescription": "Detailed description of the student activity with step-by-step instructions the teacher can follow",
-  "assessmentContent": {
-    "type": "Assessment type name",
-    "instructions": "Teacher instructions for administering the assessment",
-    "questions": [
-      {
-        "question": "The assessment question or prompt",
-        "expectedResponse": "What a strong student response looks like",
-        "rubricNote": "How to evaluate responses"
-      }
-    ]
-  },
-  "closingNotes": "Suggestions for lesson closure and preview of next lesson"
+  ]
 }`;
 }
 
-export const STUDENT_MATERIAL_SYSTEM_PROMPT = `You are an expert at creating clear, engaging student-facing materials. Your materials are:
-- Written at the appropriate reading level for the grade
-- Visually clean and well-organized
-- Include clear instructions
-- Engaging and student-friendly in tone
-- Free of jargon unless it's content vocabulary students need to learn
+export const DEEP_DIVE_SYSTEM_PROMPT = `You are a master teacher coach generating concise, actionable teaching content.
 
-Respond with well-formatted markdown that can be printed or displayed to students.`;
+${CONCISE_INSTRUCTION}
+
+Respond with ONLY valid JSON, no markdown fences or extra text.`;
+
+export function buildDeepDivePrompt(
+  ctx: TeacherContext,
+  selectedGoal: string,
+  selectedAssessment: string,
+  selectedActivity: string,
+  lessonTitle: string,
+  blockActivity: string,
+  blockType: string,
+  blockTime: string
+): string {
+  return `Full lesson context:
+${formatContext(ctx)}
+
+Lesson: ${lessonTitle}
+Goal: ${selectedGoal}
+Assessment: ${selectedAssessment}
+Activity: ${selectedActivity}
+
+Generate deep-dive content for this specific timeline block:
+- Block: "${blockActivity}" (${blockTime})
+- Type: ${blockType}
+
+JSON format:
+{
+  "speakingPoints": ["Concise speaking point 1", "Concise speaking point 2"],
+  "keyContent": ["Key concept or definition 1", "Key concept or definition 2"],
+  "transition": "Short transition phrase to next section"
+}`;
+}
+
+export const ASSESSMENT_DEEP_DIVE_SYSTEM_PROMPT = `You are an assessment design expert generating classroom-ready assessment content.
+
+${CONCISE_INSTRUCTION}
+
+Respond with ONLY valid JSON, no markdown fences or extra text.`;
+
+export function buildAssessmentDeepDivePrompt(
+  ctx: TeacherContext,
+  selectedGoal: string,
+  selectedAssessment: string,
+  selectedActivity: string,
+  lessonTitle: string,
+  blockTime: string
+): string {
+  return `Full lesson context:
+${formatContext(ctx)}
+
+Lesson: ${lessonTitle}
+Goal: ${selectedGoal}
+Assessment: ${selectedAssessment}
+Activity: ${selectedActivity}
+Assessment block time: ${blockTime}
+
+Generate complete assessment content ready for classroom use.
+
+JSON format:
+{
+  "instructions": ["Step 1 for administering", "Step 2"],
+  "questions": [
+    {"question": "Assessment question", "expectedResponse": "Strong response description", "rubricNote": "How to evaluate"}
+  ]
+}`;
+}
+
+export const STUDENT_MATERIAL_SYSTEM_PROMPT = `You are an expert at creating clear, engaging student-facing materials.
+
+Write at appropriate reading level for the grade. Clean, well-organized, student-friendly tone.
+
+Respond with well-formatted markdown suitable for printing.`;
 
 export function buildStudentMaterialPrompt(
   ctx: TeacherContext,
@@ -204,22 +205,20 @@ export function buildStudentMaterialPrompt(
   selectedActivity: string,
   lessonTitle: string
 ): string {
-  return `Create student-facing material for this lesson:
-
-Teaching Context:
+  return `Full lesson context:
 ${formatContext(ctx)}
 
-Lesson Title: ${lessonTitle}
-Lesson Goal: ${selectedGoal}
-Assessment Approach: ${selectedAssessment}
-Student Activity: ${selectedActivity}
+Lesson: ${lessonTitle}
+Goal: ${selectedGoal}
+Assessment: ${selectedAssessment}
+Activity: ${selectedActivity}
 
-Create a complete, print-ready student handout/worksheet that includes:
-1. A clear, student-friendly title
-2. The learning objective in student-friendly language
-3. Activity instructions written for students
-4. Any worksheets, graphic organizers, or response spaces needed
-5. The assessment component (e.g., exit ticket questions)
+Create a print-ready student handout:
+1. Student-friendly title
+2. Learning objective in student language
+3. Activity instructions
+4. Worksheets/graphic organizers/response spaces as needed
+5. Assessment component (e.g., exit ticket)
 
-Format as clean markdown suitable for printing. Use headers, numbered lists, and clear spacing. Include placeholder lines (______) for student written responses.`;
+Use headers, numbered lists, clear spacing. Include blank lines (______) for written responses.`;
 }

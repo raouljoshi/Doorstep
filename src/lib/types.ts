@@ -38,29 +38,28 @@ export interface LessonPlan {
   title: string;
   overview: string;
   timeline: TimelineBlock[];
-  speakingPoints: SpeakingPoint[];
-  instructionalContent: string;
-  studentActivityDescription: string;
-  assessmentContent: AssessmentContent;
-  closingNotes: string;
 }
 
 export interface TimelineBlock {
   time: string;
   activity: string;
-  teacherActions: string;
-  studentActions: string;
+  teacherActions: string[];
+  studentActions: string[];
+  blockType: "opening" | "instruction" | "activity" | "assessment" | "closing";
 }
 
-export interface SpeakingPoint {
-  topic: string;
-  keyPoints: string[];
-  transitionNote: string;
+export interface DeepDiveContent {
+  speakingPoints: string[];
+  keyContent: string[];
+  transition: string;
 }
 
-export interface AssessmentContent {
-  type: string;
-  instructions: string;
+export interface StudentMaterialContent {
+  markdown: string;
+}
+
+export interface AssessmentDeepDive {
+  instructions: string[];
   questions: AssessmentQuestion[];
 }
 

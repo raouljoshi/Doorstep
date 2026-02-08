@@ -7,7 +7,7 @@ const STEPS: { key: AppStep; label: string }[] = [
   { key: "goals", label: "Goal" },
   { key: "assessments", label: "Assessment" },
   { key: "activities", label: "Activity" },
-  { key: "lesson-plan", label: "Lesson Plan" },
+  { key: "lesson-plan", label: "Plan" },
 ];
 
 function stepIndex(step: AppStep): number {
@@ -24,13 +24,16 @@ export default function Header({
   const currentIdx = stepIndex(currentStep);
 
   return (
-    <header className="bg-white border-b border-gray-100 sticky top-0 z-50">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6">
-        <div className="flex items-center justify-between h-16">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center">
+    <header className="bg-surface-0 border-b border-surface-3 sticky top-0 z-50">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6">
+        <div className="flex items-center justify-between h-14">
+          <button
+            onClick={() => onStepClick("input")}
+            className="flex items-center gap-2.5 hover:opacity-80 transition-opacity"
+          >
+            <div className="w-7 h-7 rounded-lg bg-ink-0 flex items-center justify-center">
               <svg
-                className="w-5 h-5 text-white"
+                className="w-4 h-4 text-white"
                 fill="none"
                 viewBox="0 0 24 24"
                 strokeWidth={2}
@@ -43,12 +46,10 @@ export default function Header({
                 />
               </svg>
             </div>
-            <span className="text-lg font-semibold text-gray-900">
-              Doorstep
-            </span>
-          </div>
+            <span className="text-sm font-semibold text-ink-0">Doorstep</span>
+          </button>
 
-          <nav className="hidden sm:flex items-center gap-1">
+          <nav className="hidden sm:flex items-center gap-0.5">
             {STEPS.map((step, idx) => {
               const isComplete = idx < currentIdx;
               const isCurrent = idx === currentIdx;
@@ -58,59 +59,31 @@ export default function Header({
                 <div key={step.key} className="flex items-center">
                   {idx > 0 && (
                     <div
-                      className={`w-8 h-px mx-1 ${
-                        idx <= currentIdx ? "bg-brand-300" : "bg-gray-200"
+                      className={`w-6 h-px mx-0.5 ${
+                        idx <= currentIdx ? "bg-ink-3" : "bg-surface-3"
                       }`}
                     />
                   )}
                   <button
                     onClick={() => isClickable && onStepClick(step.key)}
                     disabled={!isClickable}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm transition-all ${
+                    className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
                       isCurrent
-                        ? "bg-brand-50 text-brand-700 font-medium"
+                        ? "bg-ink-0 text-white"
                         : isComplete
-                          ? "text-brand-600 hover:bg-brand-50 cursor-pointer"
-                          : "text-gray-400 cursor-default"
+                          ? "text-ink-1 hover:bg-surface-2 cursor-pointer"
+                          : "text-ink-3 cursor-default"
                     }`}
                   >
-                    <span
-                      className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold ${
-                        isCurrent
-                          ? "bg-brand-600 text-white"
-                          : isComplete
-                            ? "bg-brand-100 text-brand-700"
-                            : "bg-gray-100 text-gray-400"
-                      }`}
-                    >
-                      {isComplete ? (
-                        <svg
-                          className="w-3.5 h-3.5"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          strokeWidth={2.5}
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M4.5 12.75l6 6 9-13.5"
-                          />
-                        </svg>
-                      ) : (
-                        idx + 1
-                      )}
-                    </span>
-                    <span className="hidden md:inline">{step.label}</span>
+                    {step.label}
                   </button>
                 </div>
               );
             })}
           </nav>
 
-          {/* Mobile step indicator */}
-          <div className="sm:hidden text-sm text-gray-500">
-            Step {currentIdx + 1} of {STEPS.length}
+          <div className="sm:hidden text-xs text-ink-2">
+            {currentIdx + 1} / {STEPS.length}
           </div>
         </div>
       </div>

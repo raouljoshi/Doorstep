@@ -9,29 +9,28 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        brand: {
-          50: "#f0f7ff",
-          100: "#e0efff",
-          200: "#b8dbff",
-          300: "#7abfff",
-          400: "#3a9eff",
-          500: "#0f7ff0",
-          600: "#0063cc",
-          700: "#004fa6",
-          800: "#004489",
-          900: "#003a71",
+        surface: {
+          0: "#ffffff",
+          1: "#f8f9fb",
+          2: "#f1f3f5",
+          3: "#e9ecef",
         },
-        warm: {
-          50: "#fdf8f0",
-          100: "#faebd7",
-          200: "#f5d6ae",
-          300: "#eebb7b",
-          400: "#e69a47",
-          500: "#df7e22",
-          600: "#c96418",
-          700: "#a74c16",
-          800: "#873d19",
-          900: "#6f3418",
+        accent: {
+          50: "#eff6ff",
+          100: "#dbeafe",
+          200: "#bfdbfe",
+          300: "#93c5fd",
+          400: "#60a5fa",
+          500: "#3b82f6",
+          600: "#2563eb",
+          700: "#1d4ed8",
+        },
+        ink: {
+          0: "#111827",
+          1: "#374151",
+          2: "#6b7280",
+          3: "#9ca3af",
+          4: "#d1d5db",
         },
       },
       fontFamily: {
@@ -44,6 +43,10 @@ const config: Config = {
           "Roboto",
           "sans-serif",
         ],
+      },
+      borderRadius: {
+        "2xl": "1rem",
+        "3xl": "1.25rem",
       },
     },
   },

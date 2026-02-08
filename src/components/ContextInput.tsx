@@ -3,8 +3,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { TeacherContext } from "@/lib/types";
 
-const PLACEHOLDER_EXAMPLE = `Example: "I teach 10th grade Biology, 50-minute class. We're in the genetics unit covering Mendelian inheritance. Mix of skill levels, about 30 students. I want them to understand dominant and recessive alleles and be able to predict offspring traits using Punnett squares."`;
-
 interface ContextInputProps {
   onSubmit: (context: TeacherContext) => void;
 }
@@ -37,14 +35,8 @@ export default function ContextInput({ onSubmit }: ContextInputProps) {
         });
       };
 
-      recognition.onerror = () => {
-        setIsListening(false);
-      };
-
-      recognition.onend = () => {
-        setIsListening(false);
-      };
-
+      recognition.onerror = () => setIsListening(false);
+      recognition.onend = () => setIsListening(false);
       recognitionRef.current = recognition;
     }
   }, []);
@@ -62,26 +54,13 @@ export default function ContextInput({ onSubmit }: ContextInputProps) {
 
   function parseContext(rawText: string): TeacherContext {
     return {
-      gradeLevel: extractField(rawText, "grade") || inferGrade(rawText),
-      subject: extractField(rawText, "subject") || inferSubject(rawText),
-      classLength: extractField(rawText, "length|minutes|duration") || inferLength(rawText),
-      classBackground: extractField(rawText, "background|students|class size") || rawText,
-      currentModule: extractField(rawText, "module|unit|topic|covering") || inferModule(rawText),
-      aspirations: extractField(rawText, "want|hope|goal|aspir") || inferAspirations(rawText),
+      gradeLevel: inferGrade(rawText),
+      subject: inferSubject(rawText),
+      classLength: inferLength(rawText),
+      classBackground: rawText,
+      currentModule: inferModule(rawText),
+      aspirations: inferAspirations(rawText),
     };
-  }
-
-  function extractField(text: string, keywords: string): string {
-    const patterns = keywords.split("|");
-    for (const pattern of patterns) {
-      const regex = new RegExp(
-        `${pattern}[:\\s]+([^.!?]+[.!?]?)`,
-        "i"
-      );
-      const match = text.match(regex);
-      if (match) return match[1].trim();
-    }
-    return "";
   }
 
   function inferGrade(text: string): string {
@@ -102,7 +81,8 @@ export default function ContextInput({ onSubmit }: ContextInputProps) {
     ];
     const lower = text.toLowerCase();
     for (const subject of subjects) {
-      if (lower.includes(subject)) return subject.charAt(0).toUpperCase() + subject.slice(1);
+      if (lower.includes(subject))
+        return subject.charAt(0).toUpperCase() + subject.slice(1);
     }
     return "";
   }
@@ -128,8 +108,7 @@ export default function ContextInput({ onSubmit }: ContextInputProps) {
 
   function handleSubmit() {
     if (!text.trim()) return;
-    const context = parseContext(text);
-    onSubmit(context);
+    onSubmit(parseContext(text));
   }
 
   const autoResize = useCallback(() => {
@@ -141,49 +120,24 @@ export default function ContextInput({ onSubmit }: ContextInputProps) {
   }, []);
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <div className="text-center mb-8">
-        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-brand-50 text-brand-700 text-sm font-medium mb-6">
-          <svg
-            className="w-4 h-4"
-            fill="none"
-            viewBox="0 0 24 24"
-            strokeWidth={1.5}
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 00-2.455 2.456z"
-            />
-          </svg>
-          Backward Design Lesson Planner
-        </div>
-        <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-3">
-          Plan your lesson in minutes
+    <div className="max-w-xl mx-auto">
+      <div className="text-center mb-10">
+        <h1 className="text-2xl sm:text-3xl font-semibold text-ink-0 mb-2 tracking-tight">
+          What are you teaching today?
         </h1>
-        <p className="text-lg text-gray-600 max-w-lg mx-auto">
-          Tell us about your class and we&apos;ll help you design a
-          research-backed lesson plan, starting with the end in mind.
+        <p className="text-sm text-ink-2">
+          Describe your class and we&apos;ll build a lesson plan using backward
+          design.
         </p>
       </div>
 
       <div className="card">
-        <label className="label" htmlFor="context-input">
-          Describe your class and what you&apos;re working on
-        </label>
-        <p className="text-sm text-gray-500 mb-3">
-          Include your grade level, subject, class length, current topic, and
-          anything you want students to achieve. Just talk naturally — we&apos;ll
-          sort it out.
-        </p>
-
         <div className="relative">
           <textarea
             ref={textareaRef}
             id="context-input"
-            className="textarea-field pr-14 min-h-[140px]"
-            placeholder={PLACEHOLDER_EXAMPLE}
+            className="textarea-field pr-14 min-h-[120px] text-sm"
+            placeholder='e.g., "10th grade Biology, 50 min. Genetics unit — Mendelian inheritance. 30 students, mixed levels. Want them predicting offspring traits with Punnett squares."'
             value={text}
             onChange={(e) => {
               setText(e.target.value);
@@ -194,22 +148,22 @@ export default function ContextInput({ onSubmit }: ContextInputProps) {
                 handleSubmit();
               }
             }}
-            rows={5}
+            rows={4}
           />
 
           {voiceSupported && (
             <button
               onClick={toggleVoice}
-              className={`absolute bottom-3 right-3 w-10 h-10 rounded-full flex items-center justify-center transition-all ${
+              className={`absolute bottom-3 right-3 w-9 h-9 rounded-full flex items-center justify-center transition-all ${
                 isListening
                   ? "bg-red-100 text-red-600 voice-pulse relative"
-                  : "bg-gray-100 text-gray-500 hover:bg-gray-200 hover:text-gray-700"
+                  : "bg-surface-2 text-ink-2 hover:bg-surface-3 hover:text-ink-1"
               }`}
-              title={isListening ? "Stop dictation" : "Start voice dictation"}
+              title={isListening ? "Stop" : "Dictate"}
               type="button"
             >
               <svg
-                className="w-5 h-5"
+                className="w-4 h-4"
                 fill="none"
                 viewBox="0 0 24 24"
                 strokeWidth={1.5}
@@ -226,24 +180,24 @@ export default function ContextInput({ onSubmit }: ContextInputProps) {
         </div>
 
         {isListening && (
-          <p className="text-sm text-red-600 mt-2 flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-            Listening... Speak naturally about your class.
+          <p className="text-xs text-red-500 mt-2 flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+            Listening...
           </p>
         )}
 
         <div className="flex items-center justify-between mt-4">
-          <p className="text-xs text-gray-400">
-            Press Cmd+Enter or click the button to continue
-          </p>
+          <span className="text-xs text-ink-3">
+            Include grade, subject, class length, topic
+          </span>
           <button
             onClick={handleSubmit}
             disabled={!text.trim()}
             className="btn-primary"
           >
-            Generate Lesson Goals
+            Generate Goals
             <svg
-              className="w-4 h-4 ml-2"
+              className="w-3.5 h-3.5"
               fill="none"
               viewBox="0 0 24 24"
               strokeWidth={2}
@@ -257,13 +211,6 @@ export default function ContextInput({ onSubmit }: ContextInputProps) {
             </svg>
           </button>
         </div>
-      </div>
-
-      <div className="mt-6 text-center">
-        <p className="text-xs text-gray-400">
-          Powered by Claude &middot; Grounded in backward design (Wiggins &amp;
-          McTighe) and the science of learning
-        </p>
       </div>
     </div>
   );

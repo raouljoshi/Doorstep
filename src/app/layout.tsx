@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Doorstep — Last-Minute Lesson Planner",
-  description:
-    "AI-powered backward design lesson planning for teachers on the go",
+  title: "Doorstep",
+  description: "Lesson planning with backward design",
 };
 
 export default function RootLayout({

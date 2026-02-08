@@ -11,13 +11,6 @@ interface ActivitySelectorProps {
   onBack: () => void;
 }
 
-function getEngagementColor(level: string): string {
-  const lower = level.toLowerCase();
-  if (lower.startsWith("high")) return "badge-green";
-  if (lower.startsWith("medium")) return "badge-amber";
-  return "badge-purple";
-}
-
 export default function ActivitySelector({
   activities,
   selectedGoal,
@@ -34,155 +27,73 @@ export default function ActivitySelector({
   }
 
   return (
-    <div className="max-w-2xl mx-auto">
+    <div className="max-w-xl mx-auto">
       <div className="mb-6">
-        <button onClick={onBack} className="btn-ghost mb-4">
-          <svg
-            className="w-4 h-4 mr-1.5"
-            fill="none"
-            viewBox="0 0 24 24"
-            strokeWidth={2}
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"
-            />
+        <button onClick={onBack} className="btn-ghost mb-3">
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
           </svg>
           Back
         </button>
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">
-          Choose Your Student Activity
+        <h2 className="text-xl font-semibold text-ink-0 mb-1">
+          Choose a student activity
         </h2>
-        <p className="text-gray-600">
-          Select the activity that will best prepare students for the
-          assessment. Consider the trade-offs for your specific classroom.
-        </p>
-        <div className="mt-3 space-y-2">
-          <div className="p-3 rounded-xl bg-brand-50 border border-brand-100">
-            <p className="text-sm text-brand-800">
-              <span className="font-medium">Goal:</span> {selectedGoal}
-            </p>
-          </div>
-          <div className="p-3 rounded-xl bg-purple-50 border border-purple-100">
-            <p className="text-sm text-purple-800">
-              <span className="font-medium">Assessment:</span>{" "}
-              {selectedAssessment}
-            </p>
-          </div>
+        <div className="flex flex-col gap-1.5 mt-2">
+          <p className="text-xs text-ink-2 bg-surface-2 rounded-lg px-3 py-2">
+            <span className="font-medium text-ink-1">Goal:</span> {selectedGoal}
+          </p>
+          <p className="text-xs text-ink-2 bg-surface-2 rounded-lg px-3 py-2">
+            <span className="font-medium text-ink-1">Assessment:</span> {selectedAssessment}
+          </p>
         </div>
       </div>
 
-      <div className="space-y-3">
-        {activities.map((activity) => (
+      <div className="space-y-2.5">
+        {activities.map((a) => (
           <div
-            key={activity.id}
-            onClick={() => setSelected(activity.id)}
-            className={`card-selectable ${selected === activity.id ? "card-selected" : ""}`}
+            key={a.id}
+            onClick={() => setSelected(a.id)}
+            className={`card-selectable ${selected === a.id ? "card-selected" : ""}`}
           >
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-2 flex-wrap">
-                <h3 className="font-semibold text-gray-900">
-                  {activity.type}
-                </h3>
-                <span className={getEngagementColor(activity.engagementLevel)}>
-                  {activity.engagementLevel}
-                </span>
-                <span className="badge bg-gray-100 text-gray-600">
-                  {activity.estimatedTime}
-                </span>
-                {selected === activity.id && (
-                  <span className="badge-blue">Selected</span>
-                )}
+            <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+              <h3 className="text-sm font-semibold text-ink-0">{a.type}</h3>
+              <span className="badge bg-surface-2 text-ink-2">{a.estimatedTime}</span>
+              <span className={`badge ${
+                a.engagementLevel.toLowerCase().startsWith("high")
+                  ? "bg-green-50 text-green-700"
+                  : a.engagementLevel.toLowerCase().startsWith("medium")
+                    ? "bg-amber-50 text-amber-700"
+                    : "bg-gray-100 text-gray-600"
+              }`}>
+                {a.engagementLevel}
+              </span>
+            </div>
+
+            <p className="text-xs text-ink-2 mb-3">{a.description}</p>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div className="bg-green-50/60 rounded-lg px-3 py-2">
+                <p className="text-[10px] font-semibold text-green-700 uppercase tracking-wider mb-1">Pros</p>
+                {a.tradeoffs.pros.map((p, i) => (
+                  <p key={i} className="text-xs text-green-800 leading-relaxed">&bull; {p}</p>
+                ))}
               </div>
-
-              <p className="text-gray-700 text-sm mb-3">
-                {activity.description}
-              </p>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="bg-green-50 rounded-lg p-3">
-                  <p className="text-xs font-medium text-green-700 uppercase tracking-wide mb-1.5">
-                    Advantages
-                  </p>
-                  <ul className="space-y-1">
-                    {activity.tradeoffs.pros.map((pro, i) => (
-                      <li
-                        key={i}
-                        className="text-sm text-green-800 flex items-start gap-1.5"
-                      >
-                        <svg
-                          className="w-3.5 h-3.5 mt-0.5 shrink-0"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          strokeWidth={2}
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M4.5 12.75l6 6 9-13.5"
-                          />
-                        </svg>
-                        {pro}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="bg-amber-50 rounded-lg p-3">
-                  <p className="text-xs font-medium text-amber-700 uppercase tracking-wide mb-1.5">
-                    Considerations
-                  </p>
-                  <ul className="space-y-1">
-                    {activity.tradeoffs.cons.map((con, i) => (
-                      <li
-                        key={i}
-                        className="text-sm text-amber-800 flex items-start gap-1.5"
-                      >
-                        <svg
-                          className="w-3.5 h-3.5 mt-0.5 shrink-0"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          strokeWidth={2}
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"
-                          />
-                        </svg>
-                        {con}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+              <div className="bg-amber-50/60 rounded-lg px-3 py-2">
+                <p className="text-[10px] font-semibold text-amber-700 uppercase tracking-wider mb-1">Cons</p>
+                {a.tradeoffs.cons.map((c, i) => (
+                  <p key={i} className="text-xs text-amber-800 leading-relaxed">&bull; {c}</p>
+                ))}
               </div>
             </div>
           </div>
         ))}
       </div>
 
-      <div className="flex justify-end mt-6">
-        <button
-          onClick={handleSelect}
-          disabled={selected === null}
-          className="btn-primary"
-        >
-          Generate Lesson Plan
-          <svg
-            className="w-4 h-4 ml-2"
-            fill="none"
-            viewBox="0 0 24 24"
-            strokeWidth={2}
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"
-            />
+      <div className="flex justify-end mt-5">
+        <button onClick={handleSelect} disabled={selected === null} className="btn-primary">
+          Build Lesson Plan
+          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
           </svg>
         </button>
       </div>

@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { LessonPlan, TeacherContext } from "@/lib/types";
+import {
+  LessonPlan,
+  TeacherContext,
+  DeepDiveContent,
+  AssessmentDeepDive,
+} from "@/lib/types";
 
 interface LessonPlanViewProps {
   lessonPlan: LessonPlan;
@@ -13,6 +18,23 @@ interface LessonPlanViewProps {
   onStartOver: () => void;
 }
 
+type BlockContent = {
+  deepDive?: DeepDiveContent;
+  assessment?: AssessmentDeepDive;
+  studentMaterial?: string;
+};
+
+const BLOCK_ICONS: Record<string, string> = {
+  opening: "M12 6v6m0 0v6m0-6h6m-6 0H6",
+  instruction:
+    "M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25",
+  activity:
+    "M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z",
+  assessment:
+    "M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z",
+  closing: "M3 3v1.5M3 21v-6m0 0l2.77-.693a9 9 0 016.208.682l.108.054a9 9 0 006.086.71l3.114-.732a48.524 48.524 0 01-.005-10.499l-3.11.732a9 9 0 01-6.085-.711l-.108-.054a9 9 0 00-6.208-.682L3 4.5M3 15V4.5",
+};
+
 export default function LessonPlanView({
   lessonPlan,
   context,
@@ -21,327 +43,159 @@ export default function LessonPlanView({
   selectedActivity,
   onStartOver,
 }: LessonPlanViewProps) {
-  const [studentMaterial, setStudentMaterial] = useState<string | null>(null);
-  const [loadingMaterial, setLoadingMaterial] = useState(false);
-  const [activeTab, setActiveTab] = useState<
-    "overview" | "speaking" | "assessment" | "material"
-  >("overview");
+  const [expandedBlock, setExpandedBlock] = useState<number | null>(null);
+  const [blockContents, setBlockContents] = useState<
+    Record<number, BlockContent>
+  >({});
+  const [loadingType, setLoadingType] = useState<string | null>(null);
 
-  async function generateStudentMaterial() {
-    setLoadingMaterial(true);
+  const commonPayload = {
+    context,
+    selectedGoal,
+    selectedAssessment,
+    selectedActivity,
+    lessonTitle: lessonPlan.title,
+  };
+
+  async function generateDeepDive(idx: number) {
+    const block = lessonPlan.timeline[idx];
+    setLoadingType("deep-dive");
     try {
-      const res = await fetch("/api/generate-student-material", {
+      const res = await fetch("/api/generate-deep-dive", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          context,
-          selectedGoal,
-          selectedAssessment,
-          selectedActivity,
-          lessonTitle: lessonPlan.title,
+          ...commonPayload,
+          blockActivity: block.activity,
+          blockType: block.blockType,
+          blockTime: block.time,
         }),
       });
       const data = await res.json();
       if (data.error) throw new Error(data.error);
-      setStudentMaterial(data.material);
-      setActiveTab("material");
-    } catch (err) {
-      console.error("Error generating student material:", err);
-      alert("Failed to generate student material. Please try again.");
+      setBlockContents((prev) => ({
+        ...prev,
+        [idx]: { ...prev[idx], deepDive: data.content },
+      }));
+    } catch {
+      alert("Failed to generate content. Please try again.");
     } finally {
-      setLoadingMaterial(false);
+      setLoadingType(null);
     }
   }
 
-  function handlePrint() {
-    window.print();
+  async function generateAssessment(idx: number) {
+    const block = lessonPlan.timeline[idx];
+    setLoadingType("assessment-content");
+    try {
+      const res = await fetch("/api/generate-assessment-content", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...commonPayload,
+          blockTime: block.time,
+        }),
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      setBlockContents((prev) => ({
+        ...prev,
+        [idx]: { ...prev[idx], assessment: data.content },
+      }));
+    } catch {
+      alert("Failed to generate assessment. Please try again.");
+    } finally {
+      setLoadingType(null);
+    }
   }
 
+  async function generateStudentMaterial(idx: number) {
+    setLoadingType("student-material");
+    try {
+      const res = await fetch("/api/generate-student-material", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(commonPayload),
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      setBlockContents((prev) => ({
+        ...prev,
+        [idx]: { ...prev[idx], studentMaterial: data.material },
+      }));
+    } catch {
+      alert("Failed to generate material. Please try again.");
+    } finally {
+      setLoadingType(null);
+    }
+  }
+
+  const isLoading = loadingType !== null;
+
   return (
-    <div className="max-w-3xl mx-auto">
+    <div className="max-w-2xl mx-auto">
+      {/* Loading overlay */}
+      {isLoading && (
+        <div className="fixed inset-0 bg-surface-0/60 backdrop-blur-sm z-50 flex items-center justify-center">
+          <div className="text-center">
+            <div className="relative w-8 h-8 mx-auto mb-2">
+              <div className="absolute inset-0 rounded-full border-2 border-surface-3" />
+              <div className="absolute inset-0 rounded-full border-2 border-ink-0 border-t-transparent spinner" />
+            </div>
+            <p className="text-sm text-ink-1">Generating...</p>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="mb-6 no-print">
-        <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-gray-900">
+            <h2 className="text-xl font-semibold text-ink-0">
               {lessonPlan.title}
             </h2>
-            <p className="text-gray-600 mt-1">{lessonPlan.overview}</p>
+            <p className="text-sm text-ink-2 mt-0.5">{lessonPlan.overview}</p>
           </div>
-          <div className="flex gap-2">
-            <button onClick={handlePrint} className="btn-secondary text-sm">
-              <svg
-                className="w-4 h-4 mr-1.5"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth={1.5}
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z"
-                />
-              </svg>
+          <div className="flex gap-2 shrink-0">
+            <button
+              onClick={() => window.print()}
+              className="btn-secondary text-xs"
+            >
               Print
             </button>
-            <button onClick={onStartOver} className="btn-ghost text-sm">
-              Start Over
+            <button onClick={onStartOver} className="btn-ghost text-xs">
+              New
             </button>
           </div>
         </div>
       </div>
 
-      {/* Context summary cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6 no-print">
-        <div className="p-3 rounded-xl bg-brand-50 border border-brand-100">
-          <p className="text-xs font-medium text-brand-600 uppercase tracking-wide mb-1">
-            Goal
-          </p>
-          <p className="text-sm text-brand-900">{selectedGoal}</p>
-        </div>
-        <div className="p-3 rounded-xl bg-purple-50 border border-purple-100">
-          <p className="text-xs font-medium text-purple-600 uppercase tracking-wide mb-1">
-            Assessment
-          </p>
-          <p className="text-sm text-purple-900">{selectedAssessment}</p>
-        </div>
-        <div className="p-3 rounded-xl bg-green-50 border border-green-100">
-          <p className="text-xs font-medium text-green-600 uppercase tracking-wide mb-1">
-            Activity
-          </p>
-          <p className="text-sm text-green-900">{selectedActivity}</p>
-        </div>
-      </div>
+      {/* Timeline */}
+      <div className="space-y-0">
+        {lessonPlan.timeline.map((block, idx) => {
+          const isExpanded = expandedBlock === idx;
+          const content = blockContents[idx];
+          const iconPath =
+            BLOCK_ICONS[block.blockType] || BLOCK_ICONS.instruction;
 
-      {/* Tab navigation */}
-      <div className="flex gap-1 mb-6 bg-gray-100 rounded-xl p-1 no-print">
-        {(
-          [
-            { key: "overview", label: "Lesson Timeline" },
-            { key: "speaking", label: "Speaking Points" },
-            { key: "assessment", label: "Assessment" },
-            { key: "material", label: "Student Material" },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.key}
-            onClick={() => {
-              if (tab.key === "material" && !studentMaterial) {
-                generateStudentMaterial();
-              } else {
-                setActiveTab(tab.key);
-              }
-            }}
-            className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-              activeTab === tab.key
-                ? "bg-white text-gray-900 shadow-sm"
-                : "text-gray-500 hover:text-gray-700"
-            }`}
-          >
-            {tab.key === "material" && loadingMaterial
-              ? "Generating..."
-              : tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Tab content */}
-      {activeTab === "overview" && (
-        <div className="space-y-4">
-          {/* Timeline */}
-          <div className="card">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">
-              Lesson Timeline
-            </h3>
-            <div className="space-y-0">
-              {lessonPlan.timeline.map((block, idx) => (
-                <div key={idx} className="flex gap-4 group">
-                  <div className="flex flex-col items-center">
-                    <div className="w-3 h-3 rounded-full bg-brand-500 ring-4 ring-brand-100 z-10" />
-                    {idx < lessonPlan.timeline.length - 1 && (
-                      <div className="w-0.5 flex-1 bg-brand-100" />
-                    )}
-                  </div>
-                  <div className="pb-6 flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-sm font-mono text-brand-600 font-medium">
-                        {block.time}
-                      </span>
-                      <span className="text-sm font-semibold text-gray-900">
-                        {block.activity}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
-                      <div className="bg-blue-50 rounded-lg p-2.5">
-                        <p className="text-xs font-medium text-blue-600 mb-1">
-                          Teacher
-                        </p>
-                        <p className="text-sm text-blue-900">
-                          {block.teacherActions}
-                        </p>
-                      </div>
-                      <div className="bg-green-50 rounded-lg p-2.5">
-                        <p className="text-xs font-medium text-green-600 mb-1">
-                          Students
-                        </p>
-                        <p className="text-sm text-green-900">
-                          {block.studentActions}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Instructional Content */}
-          <div className="card">
-            <h3 className="text-lg font-semibold text-gray-900 mb-3">
-              Instructional Content
-            </h3>
-            <div className="prose prose-sm max-w-none text-gray-700">
-              <ReactMarkdown>{lessonPlan.instructionalContent}</ReactMarkdown>
-            </div>
-          </div>
-
-          {/* Student Activity */}
-          <div className="card">
-            <h3 className="text-lg font-semibold text-gray-900 mb-3">
-              Student Activity Details
-            </h3>
-            <div className="prose prose-sm max-w-none text-gray-700">
-              <ReactMarkdown>
-                {lessonPlan.studentActivityDescription}
-              </ReactMarkdown>
-            </div>
-          </div>
-
-          {/* Closing */}
-          <div className="card bg-warm-100 border-warm-200">
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">
-              Closing Notes
-            </h3>
-            <p className="text-gray-700">{lessonPlan.closingNotes}</p>
-          </div>
-        </div>
-      )}
-
-      {activeTab === "speaking" && (
-        <div className="space-y-4">
-          {lessonPlan.speakingPoints.map((point, idx) => (
-            <div key={idx} className="card">
-              <h3 className="text-lg font-semibold text-gray-900 mb-3">
-                {point.topic}
-              </h3>
-              <ul className="space-y-2 mb-4">
-                {point.keyPoints.map((kp, i) => (
-                  <li
-                    key={i}
-                    className="flex items-start gap-2 text-gray-700"
-                  >
-                    <span className="w-5 h-5 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center text-xs font-medium shrink-0 mt-0.5">
-                      {i + 1}
-                    </span>
-                    {kp}
-                  </li>
-                ))}
-              </ul>
-              {point.transitionNote && (
-                <div className="bg-amber-50 border border-amber-100 rounded-lg p-3">
-                  <p className="text-sm text-amber-800">
-                    <span className="font-medium">Transition:</span>{" "}
-                    {point.transitionNote}
-                  </p>
-                </div>
+          return (
+            <div key={idx} className="relative">
+              {/* Connector line */}
+              {idx < lessonPlan.timeline.length - 1 && (
+                <div className="absolute left-[18px] top-[40px] bottom-0 w-px bg-surface-3" />
               )}
-            </div>
-          ))}
-        </div>
-      )}
 
-      {activeTab === "assessment" && (
-        <div className="space-y-4">
-          <div className="card">
-            <div className="flex items-center gap-2 mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">
-                {lessonPlan.assessmentContent.type}
-              </h3>
-            </div>
-            <div className="bg-blue-50 rounded-lg p-4 mb-4">
-              <p className="text-sm font-medium text-blue-700 mb-1">
-                Teacher Instructions
-              </p>
-              <p className="text-sm text-blue-900">
-                {lessonPlan.assessmentContent.instructions}
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              {lessonPlan.assessmentContent.questions.map((q, idx) => (
-                <div
-                  key={idx}
-                  className="border border-gray-200 rounded-xl p-4"
-                >
-                  <div className="flex items-start gap-3">
-                    <span className="w-7 h-7 rounded-full bg-brand-600 text-white flex items-center justify-center text-sm font-semibold shrink-0">
-                      {idx + 1}
-                    </span>
-                    <div className="flex-1">
-                      <p className="font-medium text-gray-900 mb-2">
-                        {q.question}
-                      </p>
-                      {q.expectedResponse && (
-                        <div className="bg-green-50 rounded-lg p-3 mb-2">
-                          <p className="text-xs font-medium text-green-600 mb-1">
-                            Expected Response
-                          </p>
-                          <p className="text-sm text-green-800">
-                            {q.expectedResponse}
-                          </p>
-                        </div>
-                      )}
-                      {q.rubricNote && (
-                        <div className="bg-purple-50 rounded-lg p-3">
-                          <p className="text-xs font-medium text-purple-600 mb-1">
-                            Rubric Note
-                          </p>
-                          <p className="text-sm text-purple-800">
-                            {q.rubricNote}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeTab === "material" && (
-        <div className="space-y-4">
-          {loadingMaterial ? (
-            <div className="card text-center py-12">
-              <div className="relative w-12 h-12 mx-auto mb-4">
-                <div className="absolute inset-0 rounded-full border-4 border-brand-100" />
-                <div className="absolute inset-0 rounded-full border-4 border-brand-600 border-t-transparent spinner" />
-              </div>
-              <p className="text-gray-600">
-                Generating student-facing material...
-              </p>
-            </div>
-          ) : studentMaterial ? (
-            <div className="card">
-              <div className="flex items-center justify-between mb-4 no-print">
-                <h3 className="text-lg font-semibold text-gray-900">
-                  Student Handout
-                </h3>
-                <button onClick={handlePrint} className="btn-secondary text-sm">
+              {/* Block header — always visible */}
+              <div
+                onClick={() =>
+                  setExpandedBlock(isExpanded ? null : idx)
+                }
+                className="flex items-start gap-3 py-3 px-2 -mx-2 rounded-xl cursor-pointer hover:bg-surface-2/50 transition-colors relative"
+              >
+                {/* Icon */}
+                <div className="w-9 h-9 rounded-xl bg-surface-0 border border-surface-3 flex items-center justify-center shrink-0 z-10">
                   <svg
-                    className="w-4 h-4 mr-1.5"
+                    className="w-4 h-4 text-ink-2"
                     fill="none"
                     viewBox="0 0 24 24"
                     strokeWidth={1.5}
@@ -350,32 +204,357 @@ export default function LessonPlanView({
                     <path
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                      d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z"
+                      d={iconPath}
                     />
                   </svg>
-                  Print Handout
-                </button>
+                </div>
+
+                {/* Summary */}
+                <div className="flex-1 min-w-0 pt-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-mono text-ink-3">
+                      {block.time}
+                    </span>
+                    <span className="text-sm font-medium text-ink-0">
+                      {block.activity}
+                    </span>
+                    <svg
+                      className={`w-3.5 h-3.5 text-ink-3 transition-transform ${
+                        isExpanded ? "rotate-180" : ""
+                      }`}
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      strokeWidth={2}
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M19.5 8.25l-7.5 7.5-7.5-7.5"
+                      />
+                    </svg>
+                  </div>
+
+                  {/* Inline summary when collapsed */}
+                  {!isExpanded && (
+                    <div className="flex gap-4 mt-1">
+                      <div className="flex-1">
+                        <ul className="space-y-0">
+                          {block.teacherActions.slice(0, 2).map((a, i) => (
+                            <li
+                              key={i}
+                              className="text-xs text-ink-2 truncate"
+                            >
+                              &bull; {a}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
-              <div className="prose prose-sm max-w-none">
-                <ReactMarkdown>{studentMaterial}</ReactMarkdown>
-              </div>
+
+              {/* Expanded content */}
+              {isExpanded && (
+                <div className="ml-12 mb-4 expand-in">
+                  {/* Teacher / Student actions */}
+                  <div className="grid grid-cols-2 gap-3 mb-4">
+                    <div className="bg-surface-2/60 rounded-xl px-4 py-3">
+                      <p className="text-[10px] font-semibold text-ink-2 uppercase tracking-wider mb-2">
+                        Teacher
+                      </p>
+                      <ul className="space-y-1">
+                        {block.teacherActions.map((a, i) => (
+                          <li
+                            key={i}
+                            className="text-xs text-ink-1 leading-relaxed"
+                          >
+                            &bull; {a}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="bg-surface-2/60 rounded-xl px-4 py-3">
+                      <p className="text-[10px] font-semibold text-ink-2 uppercase tracking-wider mb-2">
+                        Students
+                      </p>
+                      <ul className="space-y-1">
+                        {block.studentActions.map((a, i) => (
+                          <li
+                            key={i}
+                            className="text-xs text-ink-1 leading-relaxed"
+                          >
+                            &bull; {a}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+
+                  {/* Generate buttons */}
+                  <div className="flex flex-wrap gap-2 mb-3">
+                    {(block.blockType === "instruction" ||
+                      block.blockType === "opening") &&
+                      !content?.deepDive && (
+                        <button
+                          onClick={() => generateDeepDive(idx)}
+                          disabled={isLoading}
+                          className="btn-generate text-xs"
+                        >
+                          <svg
+                            className="w-3.5 h-3.5"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            strokeWidth={1.5}
+                            stroke="currentColor"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"
+                            />
+                          </svg>
+                          Speaking Points
+                        </button>
+                      )}
+
+                    {block.blockType === "activity" && (
+                      <>
+                        {!content?.deepDive && (
+                          <button
+                            onClick={() => generateDeepDive(idx)}
+                            disabled={isLoading}
+                            className="btn-generate text-xs"
+                          >
+                            <svg
+                              className="w-3.5 h-3.5"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              strokeWidth={1.5}
+                              stroke="currentColor"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"
+                              />
+                            </svg>
+                            Activity Details
+                          </button>
+                        )}
+                        {!content?.studentMaterial && (
+                          <button
+                            onClick={() => generateStudentMaterial(idx)}
+                            disabled={isLoading}
+                            className="btn-secondary text-xs"
+                          >
+                            <svg
+                              className="w-3.5 h-3.5"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              strokeWidth={1.5}
+                              stroke="currentColor"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"
+                              />
+                            </svg>
+                            Student Handout
+                          </button>
+                        )}
+                      </>
+                    )}
+
+                    {block.blockType === "assessment" && (
+                      <>
+                        {!content?.assessment && (
+                          <button
+                            onClick={() => generateAssessment(idx)}
+                            disabled={isLoading}
+                            className="btn-generate text-xs"
+                          >
+                            <svg
+                              className="w-3.5 h-3.5"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              strokeWidth={1.5}
+                              stroke="currentColor"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"
+                              />
+                            </svg>
+                            Generate Assessment
+                          </button>
+                        )}
+                        {!content?.studentMaterial && (
+                          <button
+                            onClick={() => generateStudentMaterial(idx)}
+                            disabled={isLoading}
+                            className="btn-secondary text-xs"
+                          >
+                            <svg
+                              className="w-3.5 h-3.5"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              strokeWidth={1.5}
+                              stroke="currentColor"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"
+                              />
+                            </svg>
+                            Student Handout
+                          </button>
+                        )}
+                      </>
+                    )}
+
+                    {block.blockType === "closing" &&
+                      !content?.deepDive && (
+                        <button
+                          onClick={() => generateDeepDive(idx)}
+                          disabled={isLoading}
+                          className="btn-generate text-xs"
+                        >
+                          <svg
+                            className="w-3.5 h-3.5"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            strokeWidth={1.5}
+                            stroke="currentColor"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"
+                            />
+                          </svg>
+                          Speaking Points
+                        </button>
+                      )}
+                  </div>
+
+                  {/* Deep Dive content */}
+                  {content?.deepDive && (
+                    <div className="card mb-3">
+                      <div className="space-y-3">
+                        <div>
+                          <p className="text-[10px] font-semibold text-accent-600 uppercase tracking-wider mb-1.5">
+                            Speaking Points
+                          </p>
+                          <ul className="space-y-1">
+                            {content.deepDive.speakingPoints.map((p, i) => (
+                              <li
+                                key={i}
+                                className="text-xs text-ink-1 leading-relaxed"
+                              >
+                                &bull; {p}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-semibold text-ink-2 uppercase tracking-wider mb-1.5">
+                            Key Content
+                          </p>
+                          <ul className="space-y-1">
+                            {content.deepDive.keyContent.map((c, i) => (
+                              <li
+                                key={i}
+                                className="text-xs text-ink-1 leading-relaxed"
+                              >
+                                &bull; {c}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                        {content.deepDive.transition && (
+                          <p className="text-xs text-ink-3 italic border-t border-surface-3 pt-2">
+                            Transition: {content.deepDive.transition}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Assessment content */}
+                  {content?.assessment && (
+                    <div className="card mb-3">
+                      <p className="text-[10px] font-semibold text-accent-600 uppercase tracking-wider mb-2">
+                        Assessment
+                      </p>
+                      <ul className="space-y-1 mb-3">
+                        {content.assessment.instructions.map((inst, i) => (
+                          <li
+                            key={i}
+                            className="text-xs text-ink-2 leading-relaxed"
+                          >
+                            {i + 1}. {inst}
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="space-y-3">
+                        {content.assessment.questions.map((q, i) => (
+                          <div
+                            key={i}
+                            className="bg-surface-2/60 rounded-lg p-3"
+                          >
+                            <p className="text-xs font-medium text-ink-0 mb-1.5">
+                              Q{i + 1}: {q.question}
+                            </p>
+                            {q.expectedResponse && (
+                              <p className="text-xs text-green-700 mb-1">
+                                <span className="font-medium">Expected:</span>{" "}
+                                {q.expectedResponse}
+                              </p>
+                            )}
+                            {q.rubricNote && (
+                              <p className="text-xs text-ink-3">
+                                <span className="font-medium">Rubric:</span>{" "}
+                                {q.rubricNote}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Student Material */}
+                  {content?.studentMaterial && (
+                    <div className="card mb-3">
+                      <div className="flex items-center justify-between mb-3">
+                        <p className="text-[10px] font-semibold text-accent-600 uppercase tracking-wider">
+                          Student Handout
+                        </p>
+                        <button
+                          onClick={() => window.print()}
+                          className="btn-ghost text-xs"
+                        >
+                          Print
+                        </button>
+                      </div>
+                      <div className="prose prose-sm max-w-none text-xs">
+                        <ReactMarkdown>
+                          {content.studentMaterial}
+                        </ReactMarkdown>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="card text-center py-12">
-              <p className="text-gray-600 mb-4">
-                Click the button below to generate a student-facing handout
-                based on your lesson plan.
-              </p>
-              <button
-                onClick={generateStudentMaterial}
-                className="btn-primary"
-              >
-                Generate Student Material
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+          );
+        })}
+      </div>
     </div>
   );
 }
