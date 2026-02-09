@@ -1,7 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callClaude, extractJSON, ClaudeAPIError } from "@/lib/claude";
-import { DEEP_DIVE_SYSTEM_PROMPT, buildDeepDivePrompt } from "@/lib/prompts";
-import { TeacherContext, DeepDiveContent } from "@/lib/types";
+import {
+  TEACHER_GUIDE_SYSTEM_PROMPT,
+  buildTeacherGuidePrompt,
+  ACTIVITY_GUIDE_SYSTEM_PROMPT,
+  buildActivityGuidePrompt,
+} from "@/lib/prompts";
+import {
+  TeacherContext,
+  TeacherGuideContent,
+  ActivityGuideContent,
+} from "@/lib/types";
 
 export async function POST(req: NextRequest) {
   try {
@@ -14,6 +23,8 @@ export async function POST(req: NextRequest) {
       blockActivity,
       blockType,
       blockTime,
+      teacherActions,
+      studentActions,
     } = (await req.json()) as {
       context: TeacherContext;
       selectedGoal: string;
@@ -23,11 +34,34 @@ export async function POST(req: NextRequest) {
       blockActivity: string;
       blockType: string;
       blockTime: string;
+      teacherActions: string[];
+      studentActions: string[];
     };
 
+    if (blockType === "activity") {
+      const response = await callClaude(
+        ACTIVITY_GUIDE_SYSTEM_PROMPT,
+        buildActivityGuidePrompt(
+          context,
+          selectedGoal,
+          selectedAssessment,
+          selectedActivity,
+          lessonTitle,
+          blockActivity,
+          blockTime,
+          teacherActions,
+          studentActions
+        )
+      );
+
+      const content: ActivityGuideContent = extractJSON(response);
+      return NextResponse.json({ content, guideType: "activity" });
+    }
+
+    // Teacher-led blocks: opening, instruction, closing
     const response = await callClaude(
-      DEEP_DIVE_SYSTEM_PROMPT,
-      buildDeepDivePrompt(
+      TEACHER_GUIDE_SYSTEM_PROMPT,
+      buildTeacherGuidePrompt(
         context,
         selectedGoal,
         selectedAssessment,
@@ -35,14 +69,16 @@ export async function POST(req: NextRequest) {
         lessonTitle,
         blockActivity,
         blockType,
-        blockTime
+        blockTime,
+        teacherActions,
+        studentActions
       )
     );
 
-    const content: DeepDiveContent = extractJSON(response);
-    return NextResponse.json({ content });
+    const content: TeacherGuideContent = extractJSON(response);
+    return NextResponse.json({ content, guideType: "teacher" });
   } catch (error) {
-    console.error("Error generating deep dive:", error);
+    console.error("Error generating guide:", error);
     if (error instanceof ClaudeAPIError) {
       const status = error.statusCode === 429 ? 429 : error.retryable ? 502 : 500;
       return NextResponse.json(
@@ -51,7 +87,7 @@ export async function POST(req: NextRequest) {
       );
     }
     return NextResponse.json(
-      { error: "Failed to generate deep dive content", retryable: true },
+      { error: "Failed to generate guide content", retryable: true },
       { status: 500 }
     );
   }

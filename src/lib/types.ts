@@ -48,10 +48,19 @@ export interface TimelineBlock {
   blockType: "opening" | "instruction" | "activity" | "assessment" | "closing";
 }
 
-export interface DeepDiveContent {
-  speakingPoints: string[];
-  keyContent: string[];
+export interface TeacherGuideContent {
+  instructionalContent: string[];
+  whiteboardNotes: string[];
+  teachingSteps: string[];
   transition: string;
+}
+
+export interface ActivityGuideContent {
+  rationale: string;
+  setup: string[];
+  facilitation: string[];
+  grouping: string;
+  materials: string[];
 }
 
 export interface StudentMaterialContent {

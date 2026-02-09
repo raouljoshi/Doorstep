@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callClaude, ClaudeAPIError } from "@/lib/claude";
 import {
-  STUDENT_MATERIAL_SYSTEM_PROMPT,
-  buildStudentMaterialPrompt,
+  PRINTABLE_MATERIAL_SYSTEM_PROMPT,
+  buildPrintableMaterialPrompt,
 } from "@/lib/prompts";
 import { TeacherContext } from "@/lib/types";
 
@@ -14,28 +14,43 @@ export async function POST(req: NextRequest) {
       selectedAssessment,
       selectedActivity,
       lessonTitle,
+      blockActivity,
+      blockType,
+      blockTime,
+      teacherActions,
+      studentActions,
     } = (await req.json()) as {
       context: TeacherContext;
       selectedGoal: string;
       selectedAssessment: string;
       selectedActivity: string;
       lessonTitle: string;
+      blockActivity: string;
+      blockType: string;
+      blockTime: string;
+      teacherActions: string[];
+      studentActions: string[];
     };
 
     const response = await callClaude(
-      STUDENT_MATERIAL_SYSTEM_PROMPT,
-      buildStudentMaterialPrompt(
+      PRINTABLE_MATERIAL_SYSTEM_PROMPT,
+      buildPrintableMaterialPrompt(
         context,
         selectedGoal,
         selectedAssessment,
         selectedActivity,
-        lessonTitle
+        lessonTitle,
+        blockActivity,
+        blockType,
+        blockTime,
+        teacherActions,
+        studentActions
       )
     );
 
     return NextResponse.json({ material: response });
   } catch (error) {
-    console.error("Error generating student material:", error);
+    console.error("Error generating printable material:", error);
     if (error instanceof ClaudeAPIError) {
       const status = error.statusCode === 429 ? 429 : error.retryable ? 502 : 500;
       return NextResponse.json(
@@ -44,7 +59,7 @@ export async function POST(req: NextRequest) {
       );
     }
     return NextResponse.json(
-      { error: "Failed to generate student material", retryable: true },
+      { error: "Failed to generate printable material", retryable: true },
       { status: 500 }
     );
   }

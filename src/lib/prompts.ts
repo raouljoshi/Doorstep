@@ -122,13 +122,17 @@ JSON format:
 }`;
 }
 
-export const DEEP_DIVE_SYSTEM_PROMPT = `You are a master teacher coach generating concise, actionable teaching content.
+// --- Teacher Guide (for teacher-led blocks: opening, instruction, closing) ---
+
+export const TEACHER_GUIDE_SYSTEM_PROMPT = `You are a master teacher coach generating concise, actionable instructional content for teacher-led lesson segments.
 
 ${CONCISE_INSTRUCTION}
 
+Focus on WHAT to teach and HOW to teach it. Include whiteboard/visual content and step-by-step teaching actions. No speaking scripts.
+
 Respond with ONLY valid JSON, no markdown fences or extra text.`;
 
-export function buildDeepDivePrompt(
+export function buildTeacherGuidePrompt(
   ctx: TeacherContext,
   selectedGoal: string,
   selectedAssessment: string,
@@ -136,7 +140,9 @@ export function buildDeepDivePrompt(
   lessonTitle: string,
   blockActivity: string,
   blockType: string,
-  blockTime: string
+  blockTime: string,
+  teacherActions: string[],
+  studentActions: string[]
 ): string {
   return `Full lesson context:
 ${formatContext(ctx)}
@@ -146,17 +152,70 @@ Goal: ${selectedGoal}
 Assessment: ${selectedAssessment}
 Activity: ${selectedActivity}
 
-Generate deep-dive content for this specific timeline block:
+Generate a teacher guide for this SPECIFIC section only:
 - Block: "${blockActivity}" (${blockTime})
 - Type: ${blockType}
+- Current teacher actions: ${teacherActions.join("; ")}
+- Current student actions: ${studentActions.join("; ")}
+
+IMPORTANT: Only generate content for THIS section. Do not include material from other lesson sections.
 
 JSON format:
 {
-  "speakingPoints": ["Concise speaking point 1", "Concise speaking point 2"],
-  "keyContent": ["Key concept or definition 1", "Key concept or definition 2"],
+  "instructionalContent": ["Key concept or explanation to teach", "Definition or principle to cover"],
+  "whiteboardNotes": ["Diagram/equation/term to write on board", "Visual aid to draw"],
+  "teachingSteps": ["Step-by-step teaching action 1", "Step-by-step teaching action 2"],
   "transition": "Short transition phrase to next section"
 }`;
 }
+
+// --- Activity Guide (for student-led blocks: activity) ---
+
+export const ACTIVITY_GUIDE_SYSTEM_PROMPT = `You are an expert facilitator generating concise, practical guides for student-led classroom activities.
+
+${CONCISE_INSTRUCTION}
+
+Focus on helping the teacher SET UP and RUN the activity — rationale, logistics, grouping, materials, and facilitation tips.
+
+Respond with ONLY valid JSON, no markdown fences or extra text.`;
+
+export function buildActivityGuidePrompt(
+  ctx: TeacherContext,
+  selectedGoal: string,
+  selectedAssessment: string,
+  selectedActivity: string,
+  lessonTitle: string,
+  blockActivity: string,
+  blockTime: string,
+  teacherActions: string[],
+  studentActions: string[]
+): string {
+  return `Full lesson context:
+${formatContext(ctx)}
+
+Lesson: ${lessonTitle}
+Goal: ${selectedGoal}
+Assessment: ${selectedAssessment}
+Activity: ${selectedActivity}
+
+Generate a facilitation guide for this SPECIFIC activity section only:
+- Block: "${blockActivity}" (${blockTime})
+- Current teacher actions: ${teacherActions.join("; ")}
+- Current student actions: ${studentActions.join("; ")}
+
+IMPORTANT: Only generate content for THIS activity. Do not include assessment items or content from other lesson sections.
+
+JSON format:
+{
+  "rationale": "1-2 clauses on why this activity supports the lesson goal",
+  "setup": ["Preparation step 1", "Preparation step 2"],
+  "facilitation": ["What to monitor", "How to guide struggling students", "Extension for fast finishers"],
+  "grouping": "How to organize students (e.g., pairs, groups of 4, individual)",
+  "materials": ["Material needed 1", "Material needed 2"]
+}`;
+}
+
+// --- Assessment Deep Dive ---
 
 export const ASSESSMENT_DEEP_DIVE_SYSTEM_PROMPT = `You are an assessment design expert generating classroom-ready assessment content.
 
@@ -181,7 +240,7 @@ Assessment: ${selectedAssessment}
 Activity: ${selectedActivity}
 Assessment block time: ${blockTime}
 
-Generate complete assessment content ready for classroom use.
+Generate ONLY assessment content for this section. Do not include activity instructions or instructional content.
 
 JSON format:
 {
@@ -192,20 +251,27 @@ JSON format:
 }`;
 }
 
-export const STUDENT_MATERIAL_SYSTEM_PROMPT = `You are an expert at creating clear, engaging student-facing materials.
+// --- Printable Material (block-specific) ---
 
-Write at appropriate reading level for the grade. Clean, well-organized, student-friendly tone.
+export const PRINTABLE_MATERIAL_SYSTEM_PROMPT = `You are an expert at creating clear, print-ready classroom materials.
+
+Write at appropriate reading level for the grade. Clean, well-organized layout.
 
 Respond with well-formatted markdown suitable for printing.`;
 
-export function buildStudentMaterialPrompt(
+export function buildPrintableMaterialPrompt(
   ctx: TeacherContext,
   selectedGoal: string,
   selectedAssessment: string,
   selectedActivity: string,
-  lessonTitle: string
+  lessonTitle: string,
+  blockActivity: string,
+  blockType: string,
+  blockTime: string,
+  teacherActions: string[],
+  studentActions: string[]
 ): string {
-  return `Full lesson context:
+  const sectionContext = `Full lesson context:
 ${formatContext(ctx)}
 
 Lesson: ${lessonTitle}
@@ -213,12 +279,47 @@ Goal: ${selectedGoal}
 Assessment: ${selectedAssessment}
 Activity: ${selectedActivity}
 
-Create a print-ready student handout:
+This printable is for ONLY this specific section:
+- Block: "${blockActivity}" (${blockTime})
+- Teacher actions: ${teacherActions.join("; ")}
+- Student actions: ${studentActions.join("; ")}
+
+CRITICAL: Generate material ONLY for this section. Do not include content from other parts of the lesson.`;
+
+  if (blockType === "instruction" || blockType === "opening" || blockType === "closing") {
+    return `${sectionContext}
+
+Create a print-ready TEACHER REFERENCE sheet for this section:
+1. Section title and time allocation
+2. Key concepts/definitions to present (what to write on the board)
+3. Diagrams, equations, or visual aids to draw (describe clearly)
+4. Step-by-step instructional sequence
+5. Check-for-understanding prompts
+
+Format as a clean, scannable reference sheet a teacher can have on their desk.`;
+  }
+
+  if (blockType === "assessment") {
+    return `${sectionContext}
+
+Create a print-ready ASSESSMENT SHEET for students:
+1. Student-friendly title and clear instructions
+2. Assessment questions with space for responses
+3. Include blank lines (______) for written answers
+4. Include any rubric criteria students should know
+
+Format as a clean handout ready to distribute to students.`;
+  }
+
+  // activity block
+  return `${sectionContext}
+
+Create a print-ready STUDENT WORKSHEET for this activity:
 1. Student-friendly title
 2. Learning objective in student language
-3. Activity instructions
-4. Worksheets/graphic organizers/response spaces as needed
-5. Assessment component (e.g., exit ticket)
+3. Clear activity instructions
+4. Workspace: tables, graphic organizers, or response spaces as needed
+5. Group roles or discussion prompts if applicable
 
-Use headers, numbered lists, clear spacing. Include blank lines (______) for written responses.`;
+Use headers, numbered lists, clear spacing. Include blank lines (______) for written responses. Do NOT include assessment questions.`;
 }
