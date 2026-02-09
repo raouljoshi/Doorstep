@@ -35,6 +35,42 @@ const BLOCK_ICONS: Record<string, string> = {
   closing: "M3 3v1.5M3 21v-6m0 0l2.77-.693a9 9 0 016.208.682l.108.054a9 9 0 006.086.71l3.114-.732a48.524 48.524 0 01-.005-10.499l-3.11.732a9 9 0 01-6.085-.711l-.108-.054a9 9 0 00-6.208-.682L3 4.5M3 15V4.5",
 };
 
+class FetchError extends Error {
+  retryable: boolean;
+  constructor(message: string, retryable: boolean) {
+    super(message);
+    this.retryable = retryable;
+  }
+}
+
+async function resilientFetch(url: string, body: unknown): Promise<Record<string, unknown>> {
+  const doFetch = async () => {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      throw new FetchError(
+        data.error || `Request failed (${res.status})`,
+        data.retryable ?? res.status >= 500
+      );
+    }
+    return data;
+  };
+
+  try {
+    return await doFetch();
+  } catch (err) {
+    if (err instanceof FetchError && err.retryable) {
+      await new Promise((r) => setTimeout(r, 2000));
+      return await doFetch();
+    }
+    throw err;
+  }
+}
+
 export default function LessonPlanView({
   lessonPlan,
   context,
@@ -48,6 +84,11 @@ export default function LessonPlanView({
     Record<number, BlockContent>
   >({});
   const [loadingType, setLoadingType] = useState<string | null>(null);
+  const [blockError, setBlockError] = useState<{
+    idx: number;
+    message: string;
+    retry: () => void;
+  } | null>(null);
 
   const commonPayload = {
     context,
@@ -60,25 +101,24 @@ export default function LessonPlanView({
   async function generateDeepDive(idx: number) {
     const block = lessonPlan.timeline[idx];
     setLoadingType("deep-dive");
+    setBlockError(null);
     try {
-      const res = await fetch("/api/generate-deep-dive", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...commonPayload,
-          blockActivity: block.activity,
-          blockType: block.blockType,
-          blockTime: block.time,
-        }),
+      const data = await resilientFetch("/api/generate-deep-dive", {
+        ...commonPayload,
+        blockActivity: block.activity,
+        blockType: block.blockType,
+        blockTime: block.time,
       });
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
       setBlockContents((prev) => ({
         ...prev,
-        [idx]: { ...prev[idx], deepDive: data.content },
+        [idx]: { ...prev[idx], deepDive: data.content as DeepDiveContent },
       }));
     } catch {
-      alert("Failed to generate content. Please try again.");
+      setBlockError({
+        idx,
+        message: "Failed to generate content.",
+        retry: () => generateDeepDive(idx),
+      });
     } finally {
       setLoadingType(null);
     }
@@ -87,23 +127,22 @@ export default function LessonPlanView({
   async function generateAssessment(idx: number) {
     const block = lessonPlan.timeline[idx];
     setLoadingType("assessment-content");
+    setBlockError(null);
     try {
-      const res = await fetch("/api/generate-assessment-content", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...commonPayload,
-          blockTime: block.time,
-        }),
+      const data = await resilientFetch("/api/generate-assessment-content", {
+        ...commonPayload,
+        blockTime: block.time,
       });
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
       setBlockContents((prev) => ({
         ...prev,
-        [idx]: { ...prev[idx], assessment: data.content },
+        [idx]: { ...prev[idx], assessment: data.content as AssessmentDeepDive },
       }));
     } catch {
-      alert("Failed to generate assessment. Please try again.");
+      setBlockError({
+        idx,
+        message: "Failed to generate assessment.",
+        retry: () => generateAssessment(idx),
+      });
     } finally {
       setLoadingType(null);
     }
@@ -111,20 +150,22 @@ export default function LessonPlanView({
 
   async function generateStudentMaterial(idx: number) {
     setLoadingType("student-material");
+    setBlockError(null);
     try {
-      const res = await fetch("/api/generate-student-material", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(commonPayload),
-      });
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
+      const data = await resilientFetch(
+        "/api/generate-student-material",
+        commonPayload
+      );
       setBlockContents((prev) => ({
         ...prev,
-        [idx]: { ...prev[idx], studentMaterial: data.material },
+        [idx]: { ...prev[idx], studentMaterial: data.material as string },
       }));
     } catch {
-      alert("Failed to generate material. Please try again.");
+      setBlockError({
+        idx,
+        message: "Failed to generate material.",
+        retry: () => generateStudentMaterial(idx),
+      });
     } finally {
       setLoadingType(null);
     }
@@ -291,6 +332,23 @@ export default function LessonPlanView({
                       </ul>
                     </div>
                   </div>
+
+                  {/* Inline error */}
+                  {blockError && blockError.idx === idx && (
+                    <div className="flex items-center gap-2 mb-3 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                      <p className="text-xs text-red-800 flex-1">{blockError.message}</p>
+                      <button
+                        onClick={() => {
+                          const fn = blockError.retry;
+                          setBlockError(null);
+                          fn();
+                        }}
+                        className="text-xs font-medium text-red-700 hover:text-red-900 underline whitespace-nowrap"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  )}
 
                   {/* Generate buttons */}
                   <div className="flex flex-wrap gap-2 mb-3">

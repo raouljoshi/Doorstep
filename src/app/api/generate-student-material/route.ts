@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { callClaude } from "@/lib/claude";
+import { callClaude, ClaudeAPIError } from "@/lib/claude";
 import {
   STUDENT_MATERIAL_SYSTEM_PROMPT,
   buildStudentMaterialPrompt,
@@ -36,8 +36,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ material: response });
   } catch (error) {
     console.error("Error generating student material:", error);
+    if (error instanceof ClaudeAPIError) {
+      const status = error.statusCode === 429 ? 429 : error.retryable ? 502 : 500;
+      return NextResponse.json(
+        { error: error.message, retryable: error.retryable },
+        { status }
+      );
+    }
     return NextResponse.json(
-      { error: "Failed to generate student material" },
+      { error: "Failed to generate student material", retryable: true },
       { status: 500 }
     );
   }

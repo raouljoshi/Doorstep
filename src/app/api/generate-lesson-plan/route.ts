@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { callClaude } from "@/lib/claude";
+import { callClaude, extractJSON, ClaudeAPIError } from "@/lib/claude";
 import {
   LESSON_PLAN_SYSTEM_PROMPT,
   buildLessonPlanPrompt,
@@ -26,12 +26,19 @@ export async function POST(req: NextRequest) {
       )
     );
 
-    const lessonPlan: LessonPlan = JSON.parse(response);
+    const lessonPlan: LessonPlan = extractJSON(response);
     return NextResponse.json({ lessonPlan });
   } catch (error) {
     console.error("Error generating lesson plan:", error);
+    if (error instanceof ClaudeAPIError) {
+      const status = error.statusCode === 429 ? 429 : error.retryable ? 502 : 500;
+      return NextResponse.json(
+        { error: error.message, retryable: error.retryable },
+        { status }
+      );
+    }
     return NextResponse.json(
-      { error: "Failed to generate lesson plan" },
+      { error: "Failed to generate lesson plan", retryable: true },
       { status: 500 }
     );
   }

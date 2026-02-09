@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { callClaude } from "@/lib/claude";
+import { callClaude, extractJSON, ClaudeAPIError } from "@/lib/claude";
 import { DEEP_DIVE_SYSTEM_PROMPT, buildDeepDivePrompt } from "@/lib/prompts";
 import { TeacherContext, DeepDiveContent } from "@/lib/types";
 
@@ -39,12 +39,19 @@ export async function POST(req: NextRequest) {
       )
     );
 
-    const content: DeepDiveContent = JSON.parse(response);
+    const content: DeepDiveContent = extractJSON(response);
     return NextResponse.json({ content });
   } catch (error) {
     console.error("Error generating deep dive:", error);
+    if (error instanceof ClaudeAPIError) {
+      const status = error.statusCode === 429 ? 429 : error.retryable ? 502 : 500;
+      return NextResponse.json(
+        { error: error.message, retryable: error.retryable },
+        { status }
+      );
+    }
     return NextResponse.json(
-      { error: "Failed to generate deep dive content" },
+      { error: "Failed to generate deep dive content", retryable: true },
       { status: 500 }
     );
   }

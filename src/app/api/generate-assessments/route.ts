@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { callClaude } from "@/lib/claude";
+import { callClaude, extractJSON, ClaudeAPIError } from "@/lib/claude";
 import {
   ASSESSMENTS_SYSTEM_PROMPT,
   buildAssessmentsPrompt,
@@ -18,12 +18,19 @@ export async function POST(req: NextRequest) {
       buildAssessmentsPrompt(context, selectedGoal)
     );
 
-    const assessments: AssessmentOption[] = JSON.parse(response);
+    const assessments: AssessmentOption[] = extractJSON(response);
     return NextResponse.json({ assessments });
   } catch (error) {
     console.error("Error generating assessments:", error);
+    if (error instanceof ClaudeAPIError) {
+      const status = error.statusCode === 429 ? 429 : error.retryable ? 502 : 500;
+      return NextResponse.json(
+        { error: error.message, retryable: error.retryable },
+        { status }
+      );
+    }
     return NextResponse.json(
-      { error: "Failed to generate assessments" },
+      { error: "Failed to generate assessments", retryable: true },
       { status: 500 }
     );
   }
