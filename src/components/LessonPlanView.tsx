@@ -104,6 +104,7 @@ export default function LessonPlanView({
     message: string;
     retry: () => void;
   } | null>(null);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
 
   // Track which blocks have had guide generation triggered
   const triggeredRef = useRef<Set<number>>(new Set());
@@ -118,6 +119,29 @@ export default function LessonPlanView({
     }),
     [context, selectedGoal, selectedAssessment, selectedActivity, lessonPlan.title]
   );
+
+  const handleSave = useCallback(async () => {
+    setSaveState("saving");
+    try {
+      const res = await fetch("/api/lessons", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: lessonPlan.title,
+          overview: lessonPlan.overview,
+          context,
+          selectedGoal,
+          selectedAssessment,
+          selectedActivity,
+          timeline: lessonPlan.timeline,
+        }),
+      });
+      if (!res.ok) throw new Error("Save failed");
+      setSaveState("saved");
+    } catch {
+      setSaveState("error");
+    }
+  }, [lessonPlan, context, selectedGoal, selectedAssessment, selectedActivity]);
 
   const generateGuide = useCallback(
     async (idx: number) => {
@@ -247,6 +271,21 @@ export default function LessonPlanView({
             <p className="text-sm text-ink-2 mt-0.5">{lessonPlan.overview}</p>
           </div>
           <div className="flex gap-2 shrink-0">
+            <button
+              onClick={handleSave}
+              disabled={saveState === "saving" || saveState === "saved"}
+              className={`btn-secondary text-xs ${
+                saveState === "saved" ? "!text-green-700 !border-green-200 !bg-green-50" : ""
+              }`}
+            >
+              {saveState === "saving"
+                ? "Saving..."
+                : saveState === "saved"
+                ? "Saved"
+                : saveState === "error"
+                ? "Retry Save"
+                : "Save"}
+            </button>
             <button
               onClick={() => window.print()}
               className="btn-secondary text-xs"

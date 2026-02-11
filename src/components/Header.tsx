@@ -1,6 +1,8 @@
 "use client";
 
 import { AppStep } from "@/lib/types";
+import { useSession, signOut } from "@/lib/auth-client";
+import { useState } from "react";
 
 const STEPS: { key: AppStep; label: string }[] = [
   { key: "input", label: "Context" },
@@ -21,6 +23,8 @@ export default function Header({
   currentStep: AppStep;
   onStepClick: (step: AppStep) => void;
 }) {
+  const { data: session } = useSession();
+  const [menuOpen, setMenuOpen] = useState(false);
   const currentIdx = stepIndex(currentStep);
 
   return (
@@ -82,8 +86,66 @@ export default function Header({
             })}
           </nav>
 
-          <div className="sm:hidden text-xs text-ink-2">
-            {currentIdx + 1} / {STEPS.length}
+          <div className="flex items-center gap-3">
+            <div className="sm:hidden text-xs text-ink-2">
+              {currentIdx + 1} / {STEPS.length}
+            </div>
+
+            {session?.user && (
+              <div className="relative">
+                <button
+                  onClick={() => setMenuOpen(!menuOpen)}
+                  className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+                >
+                  {session.user.image ? (
+                    <img
+                      src={session.user.image}
+                      alt=""
+                      className="w-7 h-7 rounded-full"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <div className="w-7 h-7 rounded-full bg-surface-2 flex items-center justify-center text-xs font-medium text-ink-1">
+                      {session.user.name?.charAt(0)?.toUpperCase() || "?"}
+                    </div>
+                  )}
+                </button>
+
+                {menuOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setMenuOpen(false)}
+                    />
+                    <div className="absolute right-0 top-full mt-1 w-48 bg-white rounded-xl border border-surface-3 shadow-lg z-50 py-1">
+                      <div className="px-3 py-2 border-b border-surface-3">
+                        <p className="text-xs font-medium text-ink-0 truncate">
+                          {session.user.name}
+                        </p>
+                        <p className="text-xs text-ink-3 truncate">
+                          {session.user.email}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => {
+                          setMenuOpen(false);
+                          signOut({
+                            fetchOptions: {
+                              onSuccess: () => {
+                                window.location.href = "/auth/sign-in";
+                              },
+                            },
+                          });
+                        }}
+                        className="w-full text-left px-3 py-2 text-xs text-ink-1 hover:bg-surface-1 transition-colors"
+                      >
+                        Sign out
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>
